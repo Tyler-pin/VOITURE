@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Bugatti Chiron — Simulateur de conduite (prototype Web)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: "Segoe UI", system-ui, sans-serif; }
+  canvas { display: block; }
+  #start-overlay {
+    position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; color: #e8e6e2; text-align: center;
+    background: radial-gradient(ellipse at center, #10141c 0%, #05070b 100%); cursor: pointer;
+  }
+  #start-overlay h1 { font-weight: 300; letter-spacing: 0.35em; margin: 0 0 4px; font-size: 26px; color: #9fc4e8; }
+  #start-overlay h2 { font-weight: 400; letter-spacing: 0.15em; margin: 0 0 28px; font-size: 15px; color: #6d7f92; }
+  #start-overlay table { border-collapse: collapse; font-size: 13px; color: #aab6c2; }
+  #start-overlay td { padding: 3px 14px; text-align: left; }
+  #start-overlay td:first-child { color: #cfe0f2; font-weight: 600; text-align: right; }
+  #start-overlay .go { margin-top: 30px; font-size: 14px; letter-spacing: 0.25em; color: #7fb0e0; animation: pulse 1.6s infinite; }
+  @keyframes pulse { 50% { opacity: 0.35; } }
+  #fps { position: fixed; top: 6px; right: 10px; color: #4a5560; font: 11px monospace; z-index: 5; }
+  #speedkey { position: fixed; bottom: 10px; left: 12px; color: #d9534f; font: bold 13px monospace; z-index: 5; display: none; letter-spacing: 0.1em; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<div id="start-overlay">
+  <h1>CHIRON</h1>
+  <h2>SIMULATEUR DE CONDUITE — PROTOTYPE WEB (THREE.JS / WEBGL)</h2>
+  <table>
+    <tr><td>↑ / ↓</td><td>Accélérateur progressif / Frein carbone-céramique (marche arrière à l'arrêt)</td></tr>
+    <tr><td>← / →</td><td>Direction (assistance variable selon la vitesse)</td></tr>
+    <tr><td>ù (Quote)</td><td>Passage du rapport supérieur — boîte DSG séquentielle 7 rapports</td></tr>
+    <tr><td>m (ou M)</td><td>Rétrograder (rétrogradage automatique au freinage également)</td></tr>
+    <tr><td>K</td><td>Speed Key : débridage 380 → 420 km/h</td></tr>
+    <tr><td>Espace</td><td>Frein à main</td></tr>
+  </table>
+  <div class="go">— CLIQUEZ POUR DÉMARRER LE W16 —</div>
+</div>
+<div id="fps"></div>
+<div id="speedkey">SPEED KEY ACTIVE — 420 KM/H</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

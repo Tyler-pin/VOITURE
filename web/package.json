@@ -1,0 +1,7 @@
+{
+  "name": "chiron-sim-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Prototype jouable navigateur : simulateur Bugatti Chiron (Three.js). Servir avec `python3 -m http.server` ou `npx serve`."
+}

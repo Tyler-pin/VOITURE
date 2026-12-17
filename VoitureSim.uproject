@@ -1,0 +1,43 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.4",
+	"Category": "",
+	"Description": "Simulateur de conduite photoréaliste en vue cockpit (UE 5.4, Chaos Vehicles, Lumen, Nanite).",
+	"Modules": [
+		{
+			"Name": "VoitureSim",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"AdditionalDependencies": [
+				"Engine",
+				"ChaosVehicles"
+			]
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "EnhancedInput",
+			"Enabled": true
+		},
+		{
+			"Name": "ChaosVehiclesPlugin",
+			"Enabled": true
+		},
+		{
+			"Name": "Niagara",
+			"Enabled": true
+		},
+		{
+			"Name": "MetaSound",
+			"Enabled": true
+		},
+		{
+			"Name": "PlanarReflection",
+			"Enabled": true
+		},
+		{
+			"Name": "AISupport",
+			"Enabled": false
+		}
+	]
+}
