@@ -1,0 +1,32 @@
+# Fichiers binaires et générés Unreal Engine
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+Build/
+Packaged/
+Plugins/*/Binaries/
+Plugins/*/Intermediate/
+Plugins/*/Build/
+
+# Visual Studio / Rider
+.vs/
+.vscode/
+*.sln
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+.idea/
+
+# macOS
+.DS_Store
+
+# Données volumineuses (à stocker avec Git LFS si besoin)
+*.uasset
+*.umap
+*.upk
+*.udk
+*.ubulk
+*.mmp
