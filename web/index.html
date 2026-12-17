@@ -39,9 +39,40 @@
     <tr><td>Espace</td><td>Frein à main</td></tr>
   </table>
   <div class="go">— APPUYEZ SUR LA TOUCHE ESPACE POUR DÉMARRER LE W16 —</div>
+  <div id="boot-status"></div>
 </div>
 <div id="fps"></div>
 <div id="speedkey">SPEED KEY ACTIVE — 420 KM/H</div>
+<script>
+// Auto-diagnostic (script classique, insensible aux échecs de chargement des modules) :
+// affiche sur l'écran d'accueil la raison pour laquelle le jeu ne démarre pas.
+(function () {
+  function show(msg) {
+    var el = document.getElementById('boot-status');
+    if (el) { el.textContent = msg; el.style.display = 'block'; }
+  }
+  window.addEventListener('DOMContentLoaded', function () {
+    if (window.location.protocol === 'file:') {
+      show("⚠️ Le jeu a été ouvert en DOUBLE-CLIQUANT sur index.html : les navigateurs bloquent le jeu dans ce mode.\n" +
+           "Solution : ouvre une fenêtre dans le dossier \"web\" (Maj + clic droit → PowerShell), tape :\n" +
+           "    python -m http.server 8000\n" +
+           "puis ouvre http://localhost:8000 dans ton navigateur.");
+    }
+    setTimeout(function () {
+      if (!window.__CHIRON_READY) {
+        show("⚠️ Le moteur 3D ne démarre pas. Vérifie :\n" +
+             "1. Tu es bien sur http://localhost:8000 (pas sur un fichier file://) ;\n" +
+             "2. Ton ZIP est à jour (re-télécharge-le depuis github.com/Tyler-pin/VOITURE) ;\n" +
+             "3. Ta connexion internet fonctionne (Three.js se charge depuis un CDN) ;\n" +
+             "4. Appuie sur F12 → onglet Console : copie-colle le message en rouge et envoie-le moi.");
+      }
+    }, 8000);
+  });
+  window.addEventListener('error', function (e) {
+    show('⚠️ Erreur : ' + (e.message || 'inconnue') + '\n(Appuie sur F12 → Console pour le détail, et envoie-le moi.)');
+  });
+})();
+</script>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

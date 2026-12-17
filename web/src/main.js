@@ -123,7 +123,8 @@ function init() {
     if (started) return;
     started = true;
     overlay.style.display = 'none';
-    audio.start();
+    // Le son ne doit jamais empêcher le jeu de se lancer.
+    try { audio.start(); } catch (e) { console.warn('Audio indisponible :', e); }
     requestAnimationFrame((t) => { last = t; frame(t); });
   }
   window.addEventListener('keydown', (e) => {
@@ -133,6 +134,9 @@ function init() {
     }
   });
   overlay.addEventListener('click', startGame, { once: true });
+
+  // Signal pour l'auto-diagnostic de index.html : le moteur est prêt, Espace fonctionne.
+  window.__CHIRON_READY = true;
 }
 
 /** Replace la voiture sur la route (départ ou récupération avec R). */
