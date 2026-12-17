@@ -115,12 +115,24 @@ function init() {
   }
 
   // ------------------------------------------------------ Écran de démarrage
+  // Démarrage à la touche ESPACE (le clic reste accepté en secours) :
+  // le geste utilisateur débloque l'AudioContext, indispensable au son.
   const overlay = document.getElementById('start-overlay');
-  overlay.addEventListener('click', () => {
+  let started = false;
+  function startGame() {
+    if (started) return;
+    started = true;
     overlay.style.display = 'none';
-    audio.start(); // geste utilisateur : débloque l'AudioContext
+    audio.start();
     requestAnimationFrame((t) => { last = t; frame(t); });
-  }, { once: true });
+  }
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      startGame();
+    }
+  });
+  overlay.addEventListener('click', startGame, { once: true });
 }
 
 /** Replace la voiture sur la route (départ ou récupération avec R). */
