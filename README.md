@@ -53,6 +53,16 @@ VoitureSim/
    (ou `Build/VoitureSim` via Live Coding).
 3. Lire `Docs/01_SETUP_SCENE.md` pour assembler la scène (route, végétation, rétroviseurs, éclairage).
 
+## Prototype Web jouable (Three.js)
+
+Un prototype **jouable immédiatement dans le navigateur** (Bugatti Chiron : W16 1 500 ch,
+DSG7 avec passage du rapport sur la touche « ù », aileron actif, cockpit complet, audio W16
+synthétisé) se trouve dans [`web/`](web/README.md) :
+
+```bash
+cd web && python3 -m http.server 8000   # puis http://localhost:8000
+```
+
 ## Statut
 
 Code C++ de référence complet ; les assets binaires (`Content/`) sont à créer dans l'éditeur en suivant

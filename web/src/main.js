@@ -1,0 +1,148 @@
+// Point d'entrée : assembleur du simulateur Chiron.
+// Boucle à pas de physique fixe (120 Hz) + rendu WebGL (tone mapping ACES filmique,
+// ombres PCF douces) — le socle du rendu "indiscernable du réel" en navigateur.
+
+import * as THREE from 'three';
+import { ChironVehicle } from './sim/vehicle.js';
+import { InputManager } from './input.js';
+import { World } from './world/world.js';
+import { Cockpit } from './cockpit/cockpit.js';
+import { HeadCamera } from './camera.js';
+import { W16Audio } from './audio/w16audio.js';
+
+const PHYSICS_DT = 1 / 120;
+
+function init() {
+  // ------------------------------------------------------------------- Rendu
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; // tonemapper "photo" (cf. Docs/03 UE)
+  renderer.toneMappingExposure = 1.05;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  document.body.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+
+  // ------------------------------------------------------- Monde + véhicule
+  const world = new World(scene);
+  const sim = new ChironVehicle();
+  const cockpit = new Cockpit(scene, renderer);
+  const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.05, 6000);
+  const head = new HeadCamera(camera, cockpit.body);
+  const audio = new W16Audio();
+
+  // Placer la voiture sur la ligne droite de départ, orientée selon la route.
+  resetCar(sim, world);
+
+  // -------------------------------------------------------------- Entrées
+  const input = new InputManager();
+  input.onUpshift = () => sim.upshift();          // touche ù (Quote)
+  input.onDownshift = () => sim.downshift();      // touche m
+  input.onSpeedKey = () => {
+    sim.speedKey = !sim.speedKey;
+    document.getElementById('speedkey').style.display = sim.speedKey ? 'block' : 'none';
+  };
+  sim.onGearShift = () => {
+    cockpit.notifyShift();                        // main droite vers le levier
+    audio.blowOff();                              // claquement de la soupape de décharge
+  };
+
+  // Raccourci : KeyR replace la voiture sur la route (après une sortie de piste).
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyR') resetCar(sim, world, true);
+  });
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // ---------------------------------------------------------- Boucle principale
+  let last = performance.now();
+  let accumulator = 0;
+  const fpsEl = document.getElementById('fps');
+  let fpsCount = 0, fpsTime = 0;
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    let dt = Math.min((now - last) / 1000, 0.1);
+    last = now;
+
+    // Commandes → rampe progressive (doser les 1 500 ch au clavier).
+    sim.setInputs({
+      throttleHeld: input.throttleHeld,
+      brakeHeld: input.brakeHeld,
+      steerTarget: input.steerTarget,
+      handbrake: input.handbrake,
+    });
+
+    // Physique à pas fixe.
+    accumulator += dt;
+    let steps = 0;
+    while (accumulator >= PHYSICS_DT && steps < 6) {
+      const grip = world.surfaceGripAt(sim.x, sim.z);
+      sim.update(PHYSICS_DT, grip);
+      accumulator -= PHYSICS_DT;
+      steps++;
+    }
+
+    // Pose du châssis dans le monde.
+    cockpit.body.position.set(sim.x, 0, sim.z);
+    cockpit.body.rotation.y = sim.yaw;
+    // Assiette de caisse (tangage/roulis visuel léger ; la vraie dynamique est dans la sim).
+    cockpit.body.rotation.x = THREE.MathUtils.degToRad(sim.ax * 0.35);
+    cockpit.body.rotation.z = THREE.MathUtils.degToRad(-sim.ay * 0.25);
+
+    // Caméra tête + jauges + miroirs + audio.
+    head.update(sim, dt);
+    cockpit.update(sim, dt, now);
+    cockpit.renderMirrors(scene);
+    world.updateShadow(sim.x, sim.z);
+    audio.update(sim, dt);
+
+    renderer.render(scene, camera);
+
+    // Compteur FPS.
+    fpsCount++; fpsTime += dt;
+    if (fpsTime >= 0.5) {
+      fpsEl.textContent = `${Math.round(fpsCount / fpsTime)} fps — ${Math.round(Math.abs(sim.speedKMH))} km/h`;
+      fpsCount = 0; fpsTime = 0;
+    }
+  }
+
+  // ------------------------------------------------------ Écran de démarrage
+  const overlay = document.getElementById('start-overlay');
+  overlay.addEventListener('click', () => {
+    overlay.style.display = 'none';
+    audio.start(); // geste utilisateur : débloque l'AudioContext
+    requestAnimationFrame((t) => { last = t; frame(t); });
+  }, { once: true });
+}
+
+/** Replace la voiture sur la route (départ ou récupération avec R). */
+function resetCar(sim, world, keepState = false) {
+  const pts = world.roadPoints;
+  let idx = 0;
+  if (keepState) {
+    ({ index: idx } = world.distanceToRoad(sim.x, sim.z, world._lastRoadIndex));
+  }
+  const p = pts[idx];
+  const pNext = pts[(idx + 4) % pts.length];
+  sim.x = p.x; sim.z = p.z;
+  sim.yaw = Math.atan2(pNext.x - p.x, pNext.z - p.z);
+  if (!keepState) {
+    sim.u = sim.v = sim.r = 0;
+    sim.gear = 1;
+    sim.rpm = 800;
+    sim.throttle = sim.brake = sim.steer = 0;
+    sim.spoilerAngle = 0;
+  } else {
+    sim.u = 0; sim.r = 0; sim.v = 0;
+  }
+}
+
+init();
