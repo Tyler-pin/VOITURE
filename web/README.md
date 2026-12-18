@@ -20,13 +20,16 @@ Cliquer sur l'écran de démarrage (débloque l'audio) : le W16 démarre avec so
 
 | Touche | Action |
 |---|---|
-| `↑` | Accélérateur progressif (doser les 1 500 ch) |
-| `↓` | Frein carbone-céramique (maintenu ~0,5 s à l'arrêt → **marche arrière**) |
-| `←` `→` | Direction, assistance variable (souple à l'arrêt, très ferme à 350+) |
+| `Z` / `↑` | Accélérateur progressif (doser les 1 500 ch) |
+| `S` / `↓` | Frein carbone-céramique (maintenu ~0,5 s à l'arrêt → **marche arrière**) |
+| `Q` / `D` (ou `←` `→`) | Direction, assistance variable (souple à l'arrêt, très ferme à 350+) |
+| `A` / `E` | Regarder à gauche / à droite dans l'habitacle |
+| `V` | Regarder en arrière |
+| `C` | Caméra : cockpit (défaut) → capot → externe |
 | `ù` (code `Quote`, AZERTY) | **Passage du rapport supérieur** — DSG séquentielle 1→7 |
 | `m` (code `Semicolon` AZERTY, `KeyM` QWERTY) | Rétrograder (auto au freinage également) |
 | `K` | **Speed Key** : débridage 380 → 420 km/h |
-| `Espace` | Frein à main |
+| `Espace` | Frein à main (+ démarrage du jeu) |
 | `R` | Remettre la voiture sur la route |
 
 ## Ce qui est simulé
@@ -37,7 +40,7 @@ Cliquer sur l'écran de démarrage (débloque l'audio) : le W16 démarre avec so
   **0–300 en 13,1 s** (constructeur : 13,1 s), Vmax 380/420 km/h ;
 - **Aérodynamique active** : aileron hydraulique (déploiement auto > 180 km/h,
   **aérofrein 49°** au freinage d'urgence), appui qui augmente l'adhérence à haute vitesse ;
-- **AWD** + transfert de masse, ABS pulsé, adhérence dégradée hors piste ;
+- **AWD** + transfert de masse, ABS pulsé, adhérence dégradée hors piste, gravité exacte 9,81 m/s² ;
 - **Cockpit Chiron** : compteur analogique central 0-500 km/h (aiguille 3D), deux écrans TFT
   (RPM/rapport/vitesse + puissance instantanée en ch + températures pneus), console en "C"
   lumineuse avec 4 cadrans rotatifs, bouton de démarrage bleu, mains sur le volant qui
@@ -65,7 +68,13 @@ web/src/
 └── audio/w16audio.js     # Moteur/turbos/blow-off/vent synthétisés + filtre habitacle
 ```
 
-Le rendu "photoréaliste" navigateur s'appuie sur : tone mapping **ACES Filmic**,
-ombres PCF douces avec frustum suiveur, brouillard exponentiel chaud, ciel de fin
-d'après-midi (shader gradient + disque solaire), matériaux PBR (roughness/metalness).
+Le rendu "photoréaliste" navigateur s'appuie sur : tone mapping **ACES Filmic** + sortie
+sRGB, **carte d'environnement PMREM générée depuis le ciel** (reflets naturels sur la
+peinture vernie, le pare-brise et l'alu), **shadow maps 4096²** (ombres des montants dans
+le cockpit et des arbres), brouillard exponentiel chaud, ciel de fin d'après-midi
+(shader gradient + disque solaire), et matériaux **PBR procéduraux** (cuir pleine fleur,
+Alcantara, carbone tressé verni, aluminium brossé, peinture métallisée biton à clearcoat).
+
+Un **HUD compteur 0-500 km/h** (bas droite, canvas) double la jauge du tableau de bord :
+vitesse réelle issue du vecteur de vélocité, rapport, style Chiron.
 Les guides PBR/post-process UE5 (`../Docs/`) restent la référence qualité pour la version moteur.

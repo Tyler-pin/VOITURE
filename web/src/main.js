@@ -9,6 +9,7 @@ import { World } from './world/world.js';
 import { Cockpit } from './cockpit/cockpit.js';
 import { HeadCamera } from './camera.js';
 import { W16Audio } from './audio/w16audio.js';
+import { SpeedHud } from './hud/hud.js';
 
 const PHYSICS_DT = 1 / 120;
 
@@ -27,12 +28,14 @@ function init() {
   const scene = new THREE.Scene();
 
   // ------------------------------------------------------- Monde + véhicule
-  const world = new World(scene);
+  const world = new World(scene, renderer); // renderer → HDRI procédural (reflets)
   const sim = new ChironVehicle();
   const cockpit = new Cockpit(scene, renderer);
   const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.05, 6000);
   const head = new HeadCamera(camera, cockpit.body);
   const audio = new W16Audio();
+  const hud = new SpeedHud(); // combiné Chiron 0-500 km/h en bas à droite
+  document.body.appendChild(hud.el);
 
   // Placer la voiture sur la ligne droite de départ, orientée selon la route.
   resetCar(sim, world);
@@ -45,15 +48,12 @@ function init() {
     sim.speedKey = !sim.speedKey;
     document.getElementById('speedkey').style.display = sim.speedKey ? 'block' : 'none';
   };
+  input.onCameraToggle = () => head.toggleMode();  // touche C : cockpit/capot/externe
+  input.onReset = () => resetCar(sim, world, true); // touche R
   sim.onGearShift = () => {
     cockpit.notifyShift();                        // main droite vers le levier
     audio.blowOff();                              // claquement de la soupape de décharge
   };
-
-  // Raccourci : KeyR replace la voiture sur la route (après une sortie de piste).
-  window.addEventListener('keydown', (e) => {
-    if (e.code === 'KeyR') resetCar(sim, world, true);
-  });
 
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -71,6 +71,11 @@ function init() {
     requestAnimationFrame(frame);
     let dt = Math.min((now - last) / 1000, 0.1);
     last = now;
+
+    // Regards dans l'habitacle (A/E/V) → caméra tête.
+    head.camInput.lookLeft = input.lookLeft;
+    head.camInput.lookRight = input.lookRight;
+    head.camInput.lookBack = input.lookBack;
 
     // Commandes → rampe progressive (doser les 1 500 ch au clavier).
     sim.setInputs({
@@ -103,6 +108,7 @@ function init() {
     cockpit.renderMirrors(scene);
     world.updateShadow(sim.x, sim.z);
     audio.update(sim, dt);
+    hud.update(sim, now); // compteur 0-500 km/h (bas droite)
 
     renderer.render(scene, camera);
 

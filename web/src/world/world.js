@@ -121,16 +121,31 @@ function makeSky() {
 }
 
 export class World {
-  constructor(scene) {
+  constructor(scene, renderer) {
     this.scene = scene;
     scene.fog = new THREE.FogExp2(0xd9b08c, 0.00135);
-    scene.add(makeSky());
+
+    // ------------------------------------------------- Environnement (HDRI-like)
+    // Le ciel shader sert de carte d'environnement : PMREM génère une cubemap
+    // pré-filtrée qui donne des reflets naturels (peinture vernie, pare-brise,
+    // aluminium) sans charger de fichier HDRI externe.
+    const sky = makeSky();
+    if (renderer) {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const envScene = new THREE.Scene();
+      envScene.add(sky);
+      scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+      pmrem.dispose();
+    }
+    scene.add(sky);
 
     // ------------------------------------------------------------ Lumière dorée
     // Soleil bas à l'ouest (élévation ~11°) : ombres longues, chaudes, contrastées.
     this.sun = new THREE.DirectionalLight(0xffb877, 3.0);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    // Shadow maps haute résolution : les montants du pare-brise projettent des
+    // ombres nettes à l'intérieur du cockpit, et les arbres à l'extérieur.
+    this.sun.shadow.mapSize.set(4096, 4096);
     this.sun.shadow.camera.near = 10;
     this.sun.shadow.camera.far = 700;
     const s = 90;
