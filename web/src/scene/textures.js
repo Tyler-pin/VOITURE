@@ -176,3 +176,14 @@ export function makeWindshieldGlass() {
     depthWrite: false,
   });
 }
+
+/** Vitres teintées de la Chiron : sombres, très réfléchissantes (env. PMREM). */
+export function makeTintedGlass() {
+  return new THREE.MeshPhysicalMaterial({
+    color: 0x0a1016, metalness: 0.0, roughness: 0.05,
+    transparent: true, opacity: 0.72, side: THREE.DoubleSide,
+    clearcoat: 1.0, clearcoatRoughness: 0.04,
+    envMapIntensity: 1.8,
+    depthWrite: false,
+  });
+}

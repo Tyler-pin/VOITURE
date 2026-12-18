@@ -120,15 +120,14 @@
     <table>
       <tr><td><b>Z</b> / ↑</td><td>Accélérateur progressif (doser les 1 500 ch)</td></tr>
       <tr><td><b>S</b> / ↓</td><td>Frein carbone-céramique (marche arrière à l'arrêt)</td></tr>
-      <tr><td><b>Q</b> / <b>D</b></td><td>Tourner à gauche / à droite</td></tr>
-      <tr><td><b>A</b> / <b>E</b> / <b>V</b></td><td>Regarder à gauche / à droite / derrière</td></tr>
-      <tr><td><b>C</b></td><td>Caméra (cockpit → capot → externe)</td></tr>
+      <tr><td><b>Q</b> / <b>D</b></td><td>Tourner à gauche / à droite (retour au centre auto)</td></tr>
+      <tr><td><b>Espace</b></td><td>Frein à main — drift contrôlé (fumée + gomme)</td></tr>
       <tr><td><b>ù</b> / <b>m</b></td><td>Monter / rétrograder (DSG 7 rapports)</td></tr>
       <tr><td><b>K</b></td><td>Speed Key : débridage 380 → 420 km/h</td></tr>
-      <tr><td><b>Espace</b></td><td>Frein à main · démarrer le W16</td></tr>
       <tr><td><b>Échap</b></td><td>Pause</td></tr>
       <tr><td><b>R</b></td><td>Remettre la voiture sur la route</td></tr>
     </table>
+    <div class="tag" style="margin-top:16px">VUE 3ᵉ PERSONNE · VILLE · TERRAIN OUVERT · TRAFIC</div>
     <div class="go">— APPUYEZ SUR LA TOUCHE ESPACE POUR DÉMARRER LE W16 —</div>
     <div id="boot-status"></div>
   </div>
@@ -142,7 +141,7 @@
       <div class="row"><span>Reprendre la conduite</span><span class="key">Échap</span></div>
       <div class="row"><span>Reprendre la conduite</span><span class="key">Espace</span></div>
       <div class="row"><span>Remettre la voiture sur la route</span><span class="key">R</span></div>
-      <div class="row"><span>Changer de caméra</span><span class="key">C</span></div>
+      <div class="row"><span>Speed Key (débridage 420 km/h)</span><span class="key">K</span></div>
     </div>
     <div class="hint">Z accélérer · S freiner · Q/D diriger · ù/m vitesses · K Speed Key</div>
   </div>
@@ -185,11 +184,12 @@
 
   // Astuces de conduite affichées pendant le chargement.
   var tips = [
-    "Astuce : <b>Z</b> accélère progressivement — doser les <b>1 500 ch</b> du W16, surtout dans l'humide.",
-    "Astuce : la <b>Speed Key</b> (<b>K</b>) débride la Chiron de 380 à <b>420 km/h</b> — réserve la ligne droite.",
+    "Astuce : <b>Z</b> accélère progressivement — doser les <b>1 500 ch</b> du W16, surtout dans la ville.",
+    "Astuce : la <b>Speed Key</b> (<b>K</b>) débride la Chiron de 380 à <b>420 km/h</b> — réserve l'autoroute.",
     "Astuce : <b>ù</b> monte le rapport, <b>m</b> rétrograde — la boîte DSG rétrograde aussi toute seule au freinage.",
     "Astuce : dans les virages rapides, freine <b>avant</b> le virage, puis remets l'accélérateur en sortie.",
-    "Astuce : <b>A</b> / <b>E</b> / <b>V</b> font tourner la tête dans l'habitacle, <b>C</b> change de caméra.",
+    "Astuce : <b>Espace</b> = frein à main — drift contrôlé avec fumée et traces de gomme.",
+    "Astuce : le trafic s'arrête devant toi — mais surveille les <b>feux tricolores</b> en ville !",
     "Astuce : l'aileron se déploie seul à 180 km/h et bascule en <b>aérofrein</b> au gros freinage.",
   ];
   var ti = Math.floor(Math.random() * tips.length);

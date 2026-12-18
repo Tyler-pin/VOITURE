@@ -1,19 +1,24 @@
-// Point d'entrée : assembleur du simulateur Chiron.
-// Séquence : écran de chargement (progression réelle de la construction du monde)
-// → menu principal (Espace) → boucle de jeu (physique 120 Hz + rendu WebGL, tone
-// mapping ACES filmique) → pause (Échap) → reprise.
+// Point d'entrée : assembleur du simulateur Chiron — vue 3ème personne façon GTA.
 //
-// Socle du rendu "indiscernable du réel" en navigateur : ombres PCF douces, ciel
-// physique, environnement PMREM pour les reflets, tout le décor instancié (60 FPS).
+// Séquence : écran de chargement (progression réelle de la construction du monde)
+// → menu principal (Espace) → boucle de jeu (physique 120 Hz + rendu post-traité).
+// Chaîne de rendu : scène HDR (MSAA 4×) → bloom subtil → ACES filmique + sRGB.
+//
+// Architecture : sim (physique) · world (décor + ville + trafic-lights) · traffic
+// (IA de circulation) · car (modèle Chiron + feux) · camera (poursuite GTA) ·
+// effects (fumée + gomme) · audio · hud · post.
 
 import * as THREE from 'three';
 import { ChironVehicle } from './sim/vehicle.js';
 import { InputManager } from './input.js';
 import { World } from './world/world.js';
-import { Cockpit } from './cockpit/cockpit.js';
-import { HeadCamera } from './camera.js';
+import { ChironModel } from './car/chiron.js';
+import { ChaseCamera } from './camera.js';
 import { W16Audio } from './audio/w16audio.js';
 import { SpeedHud } from './hud/hud.js';
+import { createPost } from './post.js';
+import { SmokePool, SkidPool } from './effects/smoke.js';
+import { Traffic } from './traffic/traffic.js';
 
 const PHYSICS_DT = 1 / 120;
 const $ = (id) => document.getElementById(id);
@@ -33,27 +38,40 @@ async function init() {
   // ------------------------------------------------------------------- Rendu
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; // tonemapper "photo" (cf. Docs/03 UE)
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; // appliqué par OutputPass
   renderer.toneMappingExposure = 1.02;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   document.body.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.05, 9000);
+  const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 9000);
 
   // ------------------------------------------------------- Monde + véhicule
-  report(0.05, 'Génération du circuit de montagne…');
+  report(0.05, 'Génération du monde ouvert…');
   const world = new World(scene, renderer); // renderer → HDRI procédural (reflets)
-  await world.build((p, label) => report(0.05 + p * 0.75, label));
-  report(0.84, 'Assemblage de la Bugatti Chiron…');
-  await new Promise((r) => setTimeout(r, 30));
+  await world.build((p, label) => report(0.05 + p * 0.72, label));
 
+  report(0.8, 'Assemblage de la Bugatti Chiron…');
+  await new Promise((r) => setTimeout(r, 30));
   const sim = new ChironVehicle();
-  const cockpit = new Cockpit(scene, renderer);
-  const head = new HeadCamera(camera, cockpit.body);
+  const car = new ChironModel(scene);
+
+  // Caméra poursuite GTA : verrouillée derrière la voiture, jamais sous le sol.
+  const chase = new ChaseCamera(camera, car.body, (x, z) => world.terrainHeight(x, z, 20));
+
+  // Post-traitement : bloom subtil (phares LED, feu stop, reflets) + ACES.
+  const post = createPost(renderer, scene, camera);
+
+  // Effets pneus + trafic.
+  const smoke = new SmokePool(scene, 28);
+  const skid = new SkidPool(scene, 140);
+  report(0.88, 'Mise en route du trafic…');
+  await new Promise((r) => setTimeout(r, 30));
+  const traffic = new Traffic(scene, world);
+
   const audio = new W16Audio();
   const hud = new SpeedHud(); // combiné Chiron 0-500 km/h en bas à droite
   hud.hide();
@@ -71,7 +89,6 @@ async function init() {
     sim.speedKey = !sim.speedKey;
     $('speedkey').style.display = sim.speedKey ? 'block' : 'none';
   };
-  input.onCameraToggle = () => head.toggleMode();  // touche C : cockpit/capot/externe
   input.onReset = () => {                          // touche R
     resetCar(sim, world, true);
     if (paused) setPaused(false);
@@ -80,15 +97,13 @@ async function init() {
     if (!started) return;
     setPaused(!paused);
   };
-  sim.onGearShift = () => {
-    cockpit.notifyShift();                        // main droite vers le levier
-    audio.blowOff();                              // claquement de la soupape de décharge
-  };
+  sim.onGearShift = () => audio.blowOff();         // claquement de la soupape de décharge
 
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
+    post.setSize(window.innerWidth, window.innerHeight);
   });
 
   // ---------------------------------------------------------- Boucle principale
@@ -96,6 +111,7 @@ async function init() {
   let accumulator = 0;
   let started = false;
   let paused = false;
+  let smokeTimer = 0;
   const fpsEl = $('fps');
   let fpsCount = 0, fpsTime = 0;
 
@@ -111,11 +127,6 @@ async function init() {
     last = now;
 
     if (!paused) {
-      // Regards dans l'habitacle (A/E/V) → caméra tête.
-      head.camInput.lookLeft = input.lookLeft;
-      head.camInput.lookRight = input.lookRight;
-      head.camInput.lookBack = input.lookBack;
-
       // Commandes → rampe progressive (doser les 1 500 ch au clavier).
       sim.setInputs({
         throttleHeld: input.throttleHeld,
@@ -134,23 +145,42 @@ async function init() {
         steps++;
       }
 
-      // Pose du châssis dans le monde.
-      cockpit.body.position.set(sim.x, 0, sim.z);
-      cockpit.body.rotation.y = sim.yaw;
-      // Assiette de caisse (tangage/roulis visuel léger ; la vraie dynamique est dans la sim).
-      cockpit.body.rotation.x = THREE.MathUtils.degToRad(sim.ax * 0.35);
-      cockpit.body.rotation.z = THREE.MathUtils.degToRad(-sim.ay * 0.25);
+      // Collision glissante contre les glissières (jamais bloquée, jamais éjectée).
+      world.constrainToRoad(sim);
 
-      // Caméra tête + jauges + miroirs + audio + monde (ombres, nuages).
-      head.update(sim, dt);
-      cockpit.update(sim, dt, now);
-      cockpit.renderMirrors(scene);
+      // Pose du châssis dans le monde.
+      car.body.position.set(sim.x, 0, sim.z);
+      car.body.rotation.y = sim.yaw;
+      // Assiette de caisse (tangage/roulis visuel léger ; la dynamique est dans la sim).
+      car.body.rotation.x = THREE.MathUtils.degToRad(sim.ax * 0.35);
+      car.body.rotation.z = THREE.MathUtils.degToRad(-sim.ay * 0.25);
+
+      // Trafic urbain (IA) — avant la caméra : peut repousser la Chiron en douceur.
+      traffic.update(dt, sim);
+
+      // Effets pneus : fumée + traces de gomme au dérapage / frein à main.
+      smokeTimer -= dt;
+      const slipping = sim.wheelSlip > 0.25 || (input.handbrake && Math.abs(sim.u) > 4);
+      if (slipping && smokeTimer <= 0) {
+        smokeTimer = 0.07;
+        for (const wx of [-0.9, 0.9]) {
+          const p = car.body.localToWorld(new THREE.Vector3(wx, 0.25, -1.4));
+          smoke.spawn(p, new THREE.Vector3((Math.random() - 0.5) * 1.6, 0.6 + Math.random(), (Math.random() - 0.5) * 1.6),
+            0.9 + Math.random() * 0.5, 2.0 + Math.random(), 0.34);
+          skid.spawn(p.x, 0, p.z, sim.yaw);
+        }
+      }
+      smoke.update(dt);
+
+      // Caméra poursuite + modèles + monde + audio + HUD.
+      car.update(sim, dt);
+      chase.update(sim, dt);
       world.update(sim.x, sim.z, dt);
       audio.update(sim, dt);
       hud.update(sim, now); // compteur 0-500 km/h (bas droite)
     }
 
-    renderer.render(scene, camera);
+    post.composer.render();
 
     // Compteur FPS.
     fpsCount++; fpsTime += dt;
