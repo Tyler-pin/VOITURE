@@ -107,6 +107,14 @@ export class W16Audio {
     this.blowoffFilter.frequency.exponentialRampToValueAtTime(1100, t + 0.2);
   }
 
+  /** Pause/reprise : coupe le bus maître en douceur (menu Échap). */
+  setPaused(paused) {
+    if (!this.started || !this.master) return;
+    const t = this.ctx.currentTime;
+    this.master.gain.cancelScheduledValues(t);
+    this.master.gain.setTargetAtTime(paused ? 0.0 : 0.7, t, 0.08);
+  }
+
   /** Mise à jour par frame depuis l'état du simulateur. */
   update(sim, dt) {
     if (!this.started) return;

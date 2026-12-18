@@ -25,6 +25,25 @@ function buildBody(scene) {
 
   const lower = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.55, 4.55), blue);
   lower.position.y = 0.62;
+  // Capot plongeant : plaque fuselée + nervures caractéristiques de la Chiron,
+  // visibles depuis le cockpit à travers le pare-brise.
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.06, 1.6), blue);
+  hood.position.set(0, 0.92, 1.45);
+  hood.rotation.x = 2.2 * DEG;
+  body.add(lower, hood);
+  for (const x of [-0.52, 0, 0.52]) {
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 1.55), paint.secondary);
+    rib.position.set(x, 0.955, 1.45);
+    rib.rotation.x = 2.2 * DEG;
+    body.add(rib);
+  }
+  // Écopes d'air de capot (les "yeux" de la Chiron juste devant le pare-brise).
+  for (const x of [-0.62, 0.62]) {
+    const scoop = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.05, 0.5), carbon);
+    scoop.position.set(x, 0.945, 1.05);
+    scoop.rotation.x = 8 * DEG;
+    body.add(scoop);
+  }
   const nose = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.34, 1.1), blue);
   nose.position.set(0, 0.62, 2.5);
   const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.52, 2.1), carbon);

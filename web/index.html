@@ -5,54 +5,162 @@
 <title>Bugatti Chiron — Simulateur de conduite (prototype Web)</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: "Segoe UI", system-ui, sans-serif; }
-  canvas { display: block; }
-  #start-overlay {
-    position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; color: #e8e6e2; text-align: center;
-    background: radial-gradient(ellipse at center, #10141c 0%, #05070b 100%); cursor: pointer;
+  :root {
+    --accent: #4a8fd4;
+    --accent-soft: #9fc4e8;
+    --text: #e8e6e2;
+    --muted: #8b98a6;
   }
-  #start-overlay h1 { font-weight: 300; letter-spacing: 0.35em; margin: 0 0 4px; font-size: 26px; color: #9fc4e8; }
-  #start-overlay h2 { font-weight: 400; letter-spacing: 0.15em; margin: 0 0 28px; font-size: 15px; color: #6d7f92; }
-  #start-overlay table { border-collapse: collapse; font-size: 13px; color: #aab6c2; }
-  #start-overlay td { padding: 3px 14px; text-align: left; }
-  #start-overlay td:first-child { color: #cfe0f2; font-weight: 600; text-align: right; }
-  #start-overlay .go { margin-top: 30px; font-size: 14px; letter-spacing: 0.25em; color: #7fb0e0; animation: pulse 1.6s infinite; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05070b; font-family: "Segoe UI", system-ui, sans-serif; }
+  canvas { display: block; }
+
+  .overlay {
+    position: fixed; inset: 0; z-index: 10;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; color: var(--text);
+    background:
+      radial-gradient(ellipse 120% 80% at 50% 110%, rgba(28, 48, 80, 0.55) 0%, rgba(5, 7, 11, 0) 60%),
+      radial-gradient(ellipse at center, #10141c 0%, #05070b 100%);
+  }
+  .hidden { display: none !important; }
+
+  /* ---------------------------------------------------- Écran de chargement */
+  #loading .brand { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  #loading .brand .line { width: 68px; height: 2px; background: linear-gradient(90deg, transparent, var(--accent), transparent); margin-bottom: 18px; }
+  #loading h1 { font-weight: 200; letter-spacing: 0.55em; margin: 0; font-size: 44px; color: #f2f4f7; text-indent: 0.55em; }
+  #loading h2 { font-weight: 300; letter-spacing: 0.42em; margin: 6px 0 0; font-size: 16px; color: var(--accent-soft); text-indent: 0.42em; }
+  #loading .sub { margin-top: 10px; font-size: 11px; letter-spacing: 0.3em; color: var(--muted); }
+  .loadbar-wrap { margin-top: 46px; width: min(520px, 78vw); }
+  .loadbar { height: 3px; background: rgba(255,255,255,0.08); border-radius: 2px; overflow: hidden; }
+  .loadbar .fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #2f6cb3, var(--accent-soft));
+    border-radius: 2px;
+    transition: width 0.25s ease;
+    box-shadow: 0 0 12px rgba(120, 175, 230, 0.55);
+  }
+  .loadmeta { display: flex; justify-content: space-between; margin-top: 10px; font-size: 12px; color: var(--muted); letter-spacing: 0.12em; }
+  #load-tip { margin-top: 44px; max-width: 560px; font-size: 13px; line-height: 1.6; color: #aab6c2; font-style: italic; min-height: 42px; }
+  #load-tip b { color: #cfe0f2; font-style: normal; }
+
+  /* ------------------------------------------------------------ Menu principal */
+  .glass {
+    background: rgba(13, 18, 27, 0.62);
+    backdrop-filter: blur(18px) saturate(1.25);
+    -webkit-backdrop-filter: blur(18px) saturate(1.25);
+    border: 1px solid rgba(159, 196, 232, 0.14);
+    border-radius: 18px;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+  #menu .card { padding: 42px 54px 34px; max-width: 640px; width: min(640px, 92vw); animation: rise 0.6s ease both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+  #menu h1 { font-weight: 200; letter-spacing: 0.5em; margin: 0; font-size: 34px; color: #f2f4f7; text-indent: 0.5em; }
+  #menu .tag { letter-spacing: 0.28em; font-size: 11px; color: var(--accent-soft); margin: 8px 0 26px; }
+  #menu table { border-collapse: collapse; font-size: 13px; color: #aab6c2; margin: 0 auto; }
+  #menu td { padding: 4px 16px; text-align: left; }
+  #menu td:first-child { color: #cfe0f2; font-weight: 600; text-align: right; white-space: nowrap; }
+  #menu td:first-child b { color: var(--accent-soft); }
+  #menu .go {
+    margin-top: 28px; font-size: 14px; letter-spacing: 0.28em; color: #7fb0e0;
+    animation: pulse 1.6s infinite;
+  }
   @keyframes pulse { 50% { opacity: 0.35; } }
+  #boot-status { margin-top: 18px; white-space: pre-line; color: #e88; font-size: 13px; line-height: 1.5; max-width: 560px; }
+
+  /* ---------------------------------------------------------------- Menu pause */
+  #pause .card { padding: 38px 60px; animation: rise 0.25s ease both; }
+  #pause h1 { font-weight: 200; letter-spacing: 0.4em; margin: 0 0 22px; font-size: 26px; color: #f2f4f7; text-indent: 0.4em; }
+  #pause .rows { display: flex; flex-direction: column; gap: 10px; }
+  #pause .row { display: flex; align-items: center; justify-content: space-between; gap: 40px; font-size: 14px; color: #aab6c2; }
+  #pause .key {
+    display: inline-block; min-width: 74px; padding: 7px 14px; border-radius: 9px;
+    background: rgba(159, 196, 232, 0.08); border: 1px solid rgba(159, 196, 232, 0.22);
+    color: #cfe0f2; font-weight: 600; letter-spacing: 0.08em; text-align: center;
+  }
+  #pause .hint { margin-top: 24px; font-size: 12px; color: var(--muted); letter-spacing: 0.1em; }
+
   #fps { position: fixed; top: 6px; right: 10px; color: #4a5560; font: 11px monospace; z-index: 5; }
-  #speedkey { position: fixed; bottom: 10px; left: 12px; color: #d9534f; font: bold 13px monospace; z-index: 5; display: none; letter-spacing: 0.1em; }
+  #speedkey {
+    position: fixed; bottom: 10px; left: 12px; color: #ff8a5c; font: bold 13px monospace;
+    z-index: 5; display: none; letter-spacing: 0.1em;
+    text-shadow: 0 0 14px rgba(255, 120, 60, 0.6);
+  }
 </style>
 <script type="importmap">
-{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
 </script>
 </head>
 <body>
-<div id="start-overlay">
-  <h1>CHIRON</h1>
-  <h2>SIMULATEUR DE CONDUITE — PROTOTYPE WEB (THREE.JS / WEBGL)</h2>
-  <table>
-    <tr><td>Z / ↑</td><td>Accélérateur progressif (doser les 1 500 ch)</td></tr>
-    <tr><td>S / ↓</td><td>Frein carbone-céramique (marche arrière à l'arrêt)</td></tr>
-    <tr><td>Q / D</td><td>Tourner à gauche / à droite (assistance variable selon la vitesse)</td></tr>
-    <tr><td>A / E</td><td>Regarder à gauche / à droite dans l'habitacle</td></tr>
-    <tr><td>V</td><td>Regarder en arrière</td></tr>
-    <tr><td>C</td><td>Changer de caméra (cockpit → capot → externe)</td></tr>
-    <tr><td>ù (Quote)</td><td>Passage du rapport supérieur — boîte DSG séquentielle 7 rapports</td></tr>
-    <tr><td>m (ou M)</td><td>Rétrograder (rétrogradage automatique au freinage également)</td></tr>
-    <tr><td>K</td><td>Speed Key : débridage 380 → 420 km/h</td></tr>
-    <tr><td>Espace</td><td>Frein à main (et démarrage du jeu)</td></tr>
-    <tr><td>R</td><td>Réinitialiser la voiture sur la route</td></tr>
-  </table>
-  <div class="go">— APPUYEZ SUR LA TOUCHE ESPACE POUR DÉMARRER LE W16 —</div>
-  <div id="boot-status"></div>
+
+<!-- Écran de chargement : suit la vraie construction du monde (progression réelle). -->
+<div id="loading" class="overlay">
+  <div class="brand">
+    <div class="line"></div>
+    <h1>BUGATTI</h1>
+    <h2>CHIRON</h2>
+    <div class="sub">SIMULATEUR DE CONDUITE · W16 · 1 500 CH</div>
+  </div>
+  <div class="loadbar-wrap">
+    <div class="loadbar"><div class="fill" id="load-fill"></div></div>
+    <div class="loadmeta"><span id="load-label">Initialisation du moteur…</span><span id="load-pct">0 %</span></div>
+  </div>
+  <div id="load-tip"></div>
 </div>
+
+<!-- Menu principal (glassmorphism) : apparaît à la fin du chargement. -->
+<div id="menu" class="overlay hidden">
+  <div class="card glass">
+    <h1>CHIRON</h1>
+    <div class="tag">COCKPIT · PLEIN JOUR · ROUTE DE MONTAGNE</div>
+    <table>
+      <tr><td><b>Z</b> / ↑</td><td>Accélérateur progressif (doser les 1 500 ch)</td></tr>
+      <tr><td><b>S</b> / ↓</td><td>Frein carbone-céramique (marche arrière à l'arrêt)</td></tr>
+      <tr><td><b>Q</b> / <b>D</b></td><td>Tourner à gauche / à droite</td></tr>
+      <tr><td><b>A</b> / <b>E</b> / <b>V</b></td><td>Regarder à gauche / à droite / derrière</td></tr>
+      <tr><td><b>C</b></td><td>Caméra (cockpit → capot → externe)</td></tr>
+      <tr><td><b>ù</b> / <b>m</b></td><td>Monter / rétrograder (DSG 7 rapports)</td></tr>
+      <tr><td><b>K</b></td><td>Speed Key : débridage 380 → 420 km/h</td></tr>
+      <tr><td><b>Espace</b></td><td>Frein à main · démarrer le W16</td></tr>
+      <tr><td><b>Échap</b></td><td>Pause</td></tr>
+      <tr><td><b>R</b></td><td>Remettre la voiture sur la route</td></tr>
+    </table>
+    <div class="go">— APPUYEZ SUR LA TOUCHE ESPACE POUR DÉMARRER LE W16 —</div>
+    <div id="boot-status"></div>
+  </div>
+</div>
+
+<!-- Menu pause (Échap) : reprendre, réinitialiser, rappel des touches. -->
+<div id="pause" class="overlay hidden">
+  <div class="card glass">
+    <h1>PAUSE</h1>
+    <div class="rows">
+      <div class="row"><span>Reprendre la conduite</span><span class="key">Échap</span></div>
+      <div class="row"><span>Reprendre la conduite</span><span class="key">Espace</span></div>
+      <div class="row"><span>Remettre la voiture sur la route</span><span class="key">R</span></div>
+      <div class="row"><span>Changer de caméra</span><span class="key">C</span></div>
+    </div>
+    <div class="hint">Z accélérer · S freiner · Q/D diriger · ù/m vitesses · K Speed Key</div>
+  </div>
+</div>
+
 <div id="fps"></div>
 <div id="speedkey">SPEED KEY ACTIVE — 420 KM/H</div>
+
 <script>
 // Auto-diagnostic (script classique, insensible aux échecs de chargement des modules) :
-// affiche sur l'écran d'accueil la raison pour laquelle le jeu ne démarre pas.
+// affiche à l'écran la raison pour laquelle le jeu ne démarre pas.
 (function () {
   function show(msg) {
+    // Bascule du chargement vers le menu pour rendre l'erreur visible.
+    var menu = document.getElementById('menu');
+    var loading = document.getElementById('loading');
+    if (menu) menu.classList.remove('hidden');
+    if (loading) loading.classList.add('hidden');
     var el = document.getElementById('boot-status');
     if (el) { el.textContent = msg; el.style.display = 'block'; }
   }
@@ -66,16 +174,30 @@
     setTimeout(function () {
       if (!window.__CHIRON_READY) {
         show("⚠️ Le moteur 3D ne démarre pas. Vérifie :\n" +
-             "1. Tu es bien sur http://localhost:8000 (pas sur un fichier file://) ;\n" +
-             "2. Ton ZIP est à jour (re-télécharge-le depuis github.com/Tyler-pin/VOITURE) ;\n" +
-             "3. Ta connexion internet fonctionne (Three.js se charge depuis un CDN) ;\n" +
-             "4. Appuie sur F12 → onglet Console : copie-colle le message en rouge et envoie-le moi.");
+             "1. Ta connexion internet fonctionne (Three.js se charge depuis un CDN) ;\n" +
+             "2. Appuie sur F12 → onglet Console : copie-colle le message en rouge et envoie-le moi.");
       }
-    }, 8000);
+    }, 10000);
   });
   window.addEventListener('error', function (e) {
     show('⚠️ Erreur : ' + (e.message || 'inconnue') + '\n(Appuie sur F12 → Console pour le détail, et envoie-le moi.)');
   });
+
+  // Astuces de conduite affichées pendant le chargement.
+  var tips = [
+    "Astuce : <b>Z</b> accélère progressivement — doser les <b>1 500 ch</b> du W16, surtout dans l'humide.",
+    "Astuce : la <b>Speed Key</b> (<b>K</b>) débride la Chiron de 380 à <b>420 km/h</b> — réserve la ligne droite.",
+    "Astuce : <b>ù</b> monte le rapport, <b>m</b> rétrograde — la boîte DSG rétrograde aussi toute seule au freinage.",
+    "Astuce : dans les virages rapides, freine <b>avant</b> le virage, puis remets l'accélérateur en sortie.",
+    "Astuce : <b>A</b> / <b>E</b> / <b>V</b> font tourner la tête dans l'habitacle, <b>C</b> change de caméra.",
+    "Astuce : l'aileron se déploie seul à 180 km/h et bascule en <b>aérofrein</b> au gros freinage.",
+  ];
+  var ti = Math.floor(Math.random() * tips.length);
+  var tipEl = document.getElementById('load-tip');
+  if (tipEl) {
+    tipEl.innerHTML = tips[ti];
+    setInterval(function () { ti = (ti + 1) % tips.length; tipEl.innerHTML = tips[ti]; }, 3200);
+  }
 })();
 </script>
 <script type="module" src="./src/main.js"></script>

@@ -20,6 +20,7 @@ export class InputManager {
     this.onSpeedKey = null;
     this.onCameraToggle = null;
     this.onReset = null;
+    this.onPause = null; // touche Échap : menu pause
 
     window.addEventListener('keydown', (e) => this.onKey(e, true));
     window.addEventListener('keyup', (e) => this.onKey(e, false));
@@ -36,6 +37,7 @@ export class InputManager {
       if (e.code === 'KeyK') this.onSpeedKey && this.onSpeedKey();
       if (e.code === 'KeyC') this.onCameraToggle && this.onCameraToggle();
       if (e.code === 'KeyR') this.onReset && this.onReset();
+      if (e.code === 'Escape') this.onPause && this.onPause();
     }
     if (down) this.keys.add(e.code); else this.keys.delete(e.code);
   }
