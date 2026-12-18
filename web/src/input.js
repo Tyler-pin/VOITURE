@@ -8,7 +8,6 @@
 export class InputManager {
   constructor() {
     this.keys = new Set();
-    this.steerTarget = 0;
     this.onUpshift = null;
     this.onDownshift = null;
     this.onSpeedKey = null;
