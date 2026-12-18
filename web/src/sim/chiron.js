@@ -1,6 +1,9 @@
 // Bugatti Chiron — données de reproduction fidèle (valeurs publiques constructeur).
 // Toutes les unités SI sauf mention contraire (vitesses en m/s dans la physique).
 
+// Gravité terrestre exacte (m/s²) — utilisée par toute la physique.
+export const GRAVITY = 9.81;
+
 export const CHIRON = {
   // ------------------------------------------------------------- Masse & géométrie
   mass: 1995,               // kg (à sec, constructeur)
@@ -53,7 +56,7 @@ export const CHIRON = {
 
   // ------------------------------------------------------------- Pneus & freins
   tires: {
-    gripLong: 1.22,          // μ longitudinal sec (Michelin Pilot Sport Cup 2)
+    gripLong: 1.28,          // μ longitudinal sec (Michelin Pilot Sport Cup 2)
     gripLat: 1.25,           // μ latéral sec
     wetFactor: 0.62,
     offroadFactor: 0.45,

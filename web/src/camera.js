@@ -1,50 +1,78 @@
-// Caméra première personne : yeux du conducteur attachés au châssis par un "cou" à
-// ressort amorti. Reproduit la physique d'une tête humaine dans une Chiron :
-//  - recul violent de la tête à la pleine accélération du W16, plongée au freinage ;
-//  - inclinaison latérale sous les forces G en virage ;
-//  - vibrations haute vitesse (aéro + revêtement) et frémissement au ralenti ;
-//  - FOV qui s'ouvre avec la vitesse (sensation de vélocité).
+// Caméras du simulateur : cockpit (défaut), capot, externe — bascule avec C.
+//
+//  - Cockpit : yeux du conducteur (siège gauche) attachés au châssis par un "cou" à
+//    ressort amorti : recul à la pleine accélération du W16, plongée au freinage,
+//    inclinaison en virage, vibrations aéro + revêtement. Regards : A (gauche),
+//    E (droite), V (derrière) — retour doux au centre.
+//  - Capot : au-dessus du capot, dynamique réduite (vue "gran tourisme" avant).
+//  - Externe : caméra de poursuite amortie en espace monde.
+//
+// Repère véhicule : avant = +z, gauche conducteur = +x, haut = +y.
+// Une caméra three.js regarde -z par défaut → yaw de base π pour regarder +z.
 
 import * as THREE from 'three';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const DEG = Math.PI / 180;
+
+// Positions locales (m) par mode : yeux conducteur / capot / (externe calculé en monde).
+const EYE_COCKPIT = new THREE.Vector3(-0.37, 1.18, 0.10);
+const EYE_HOOD = new THREE.Vector3(0, 1.06, 1.45);
 
 export class HeadCamera {
   constructor(camera, carBody) {
     this.camera = camera;
-    // Position des yeux : siège conducteur (gauche), regard vers l'avant (+z véhicule).
-    this.eyeBase = new THREE.Vector3(-0.37, 1.18, 0.10);
-    camera.position.copy(this.eyeBase);
-    camera.rotation.set(0, Math.PI, 0); // regarde vers l'avant du véhicule (+z)
-    camera.fov = 72;
-    camera.layers.enable(1); // voit les plans de rétroviseurs (couche 1)
-    carBody.add(camera);
+    this.carBody = carBody;
 
-    // État du ressort "cou" (offsets + vitesses).
+    this.mode = 'cockpit';                    // 'cockpit' | 'hood' | 'external'
+    this.camInput = { lookLeft: false, lookRight: false, lookBack: false }; // A / E / V
+
+    // Décalage du regard (yaw) : cible lissée depuis les touches A/E/V.
+    this.lookYaw = 0;
+
+    // État du ressort "cou" (cockpit uniquement).
     this.off = new THREE.Vector3();
     this.offVel = new THREE.Vector3();
     this.rot = new THREE.Euler();
-    this.rotVel = { x: 0, y: 0, z: 0 };
+    this.rotVel = { x: 0, z: 0 };
     this.phase = Math.random() * 100;
-    this._tmp = new THREE.Vector3();
+
+    // Caméra externe : position amortie en espace monde.
+    this.extPos = new THREE.Vector3(0, 2.6, -7.5);
+
+    camera.position.copy(EYE_COCKPIT);
+    camera.rotation.set(0, Math.PI, 0);
+    camera.fov = 72;
+    camera.layers.enable(1); // voit les plans de rétroviseurs (couche 1)
   }
 
-  /** Ressort amorti vers une cible (un axe). */
+  /** Bascule cockpit → capot → externe → cockpit (touche C). */
+  toggleMode() {
+    this.mode = this.mode === 'cockpit' ? 'hood' : this.mode === 'hood' ? 'external' : 'cockpit';
+    this.lookYaw = 0;
+    this.camera.fov = this.mode === 'external' ? 62 : 72;
+  }
+
   spring(cur, vel, target, dt, stiffness, damping) {
     const newVel = vel + (stiffness * (target - cur) - damping * vel) * dt;
     return [cur + newVel * dt, newVel];
   }
 
   update(sim, dt) {
-    // ---- Forces G locales (en g) : le W16 pousse ~1.2 g, le frein ~1.6 g.
+    if (this.mode === 'external') return this.updateExternal(dt);
+
+    const hood = this.mode === 'hood';
+    const dyn = hood ? 0.35 : 1.0; // dynamique atténuée en vue capot
+
+    // ---- Forces G locales (g) : le W16 pousse ~1.2 g, le frein ~1.6 g.
     const gx = clamp(sim.ax / 9.81, -2.5, 2.5);
     const gy = clamp(sim.ay / 9.81, -2.5, 2.5);
 
     // Cibles : la tête "traîne" à l'opposé de l'accélération.
-    const tPitch = -gx * 3.4;               // deg
-    const tRoll = gy * 2.4;                 // deg
-    const tZ = -gx * 2.6;                   // cm (recul à l'accélération)
-    const tX = gy * 2.2;                    // cm (déport latéral en virage)
+    const tPitch = -gx * 3.4 * dyn;          // deg
+    const tRoll = gy * 2.4 * dyn;            // deg
+    const tZ = -gx * 2.6 * dyn;              // cm (recul à l'accélération)
+    const tX = gy * 2.2 * dyn;               // cm (déport latéral en virage)
 
     // Cou : raideur/amortissement d'une tête humaine (≈ 2.2 Hz, sous-amorti).
     const w = 2 * Math.PI * 2.2;
@@ -64,32 +92,51 @@ export class HeadCamera {
     [this.rot.z, vrz] = this.spring(this.rot.z, vrz, THREE.MathUtils.degToRad(tRoll), dt, k, c);
     this.rotVel.z = vrz;
 
-    // ---- Vibrations : bruit multi-fréquences, amplitude selon vitesse + régime + hors route.
+    // ---- Micro-vibrations : aéro + revêtement + frémissement moteur.
     this.phase += dt;
     const speed = Math.abs(sim.speedKMH);
-    let amp = 0.0016 + (speed / 420) * 0.006;              // m, aéro + route
+    let amp = 0.0016 + (speed / 420) * 0.006;
     if (sim.offroad) amp += 0.010;
-    amp += (sim.rpm / 6900) * 0.0012;                      // frémissement moteur
+    amp += (sim.rpm / 6900) * 0.0012;
+    amp *= hood ? 0.5 : 1.0;
     const p = this.phase;
     const vibX = (Math.sin(p * 61.7) * 0.5 + Math.sin(p * 23.3) * 0.35 + Math.sin(p * 97.1) * 0.15) * amp;
     const vibY = (Math.sin(p * 47.3 + 1.7) * 0.5 + Math.sin(p * 13.9) * 0.5) * amp * 0.7;
-    const vibRoll = (Math.sin(p * 53.1 + 0.6)) * amp * 3.2; // deg
+    const vibRoll = Math.sin(p * 53.1 + 0.6) * amp * 3.2; // deg
+
+    // ---- Regard A/E/V : cible lissée (gauche = +yaw, derrière = π).
+    let lookTarget = 0;
+    if (this.camInput.lookBack) lookTarget = Math.PI;
+    else if (this.camInput.lookLeft) lookTarget = 1.15;   // ~66° à gauche
+    else if (this.camInput.lookRight) lookTarget = -1.15;
+    this.lookYaw += (lookTarget - this.lookYaw) * Math.min(dt * 4.5, 1);
 
     // ---- FOV dynamique : 72° à l'arrêt → 82° à 420 km/h.
-    const targetFov = 72 + clamp(speed / 420, 0, 1) * 10;
+    const targetFov = (hood ? 70 : 72) + clamp(speed / 420, 0, 1) * 10;
 
+    const eye = hood ? EYE_HOOD : EYE_COCKPIT;
     this.camera.position.set(
-      this.eyeBase.x + this.off.x * 0.01 + vibX,
-      this.eyeBase.y + vibY,
-      this.eyeBase.z + this.off.z * 0.01
+      eye.x + this.off.x * 0.01 + vibX,
+      eye.y + vibY,
+      eye.z + this.off.z * 0.01
     );
-    // La voiture avance vers +z : yaw de base 180° (une caméra regarde -z par défaut).
     this.camera.rotation.set(
       this.rot.x + THREE.MathUtils.degToRad(vibRoll * 0.4),
-      Math.PI,
+      Math.PI + this.lookYaw,
       this.rot.z + THREE.MathUtils.degToRad(vibRoll)
     );
     this.camera.fov += (targetFov - this.camera.fov) * Math.min(dt * 4, 1);
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** Caméra de poursuite : amortie en espace monde, regarde la voiture. */
+  updateExternal(dt) {
+    const body = this.carBody;
+    const desired = new THREE.Vector3(0, 2.4, -7.2).applyQuaternion(body.quaternion).add(body.position);
+    this.extPos.lerp(desired, 1 - Math.exp(-3.2 * dt));
+    this.camera.position.copy(this.extPos);
+    this.camera.lookAt(body.position.x, body.position.y + 1.0, body.position.z);
+    this.camera.fov += (62 - this.camera.fov) * Math.min(dt * 4, 1);
     this.camera.updateProjectionMatrix();
   }
 }

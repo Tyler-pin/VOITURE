@@ -6,7 +6,7 @@
 // latérale au-delà de la limite. Assez fidèle pour sentir la Chiron, assez simple pour
 // tourner à 60 FPS sur n'importe quel navigateur.
 
-import { CHIRON as C, engineTorqueAt } from './chiron.js';
+import { CHIRON as C, engineTorqueAt, GRAVITY } from './chiron.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -60,7 +60,7 @@ export class ChironVehicle {
     // Accélérateur progressif : montée lente, relâchement rapide (lever de pied).
     // Progressif mais réactif : pleine charge en ~0,3 s (launch control-like au clavier).
     this.throttle = damp(this.throttle, throttleHeld ? 1 : 0,
-      throttleHeld ? 3.5 : 5.0, this.dt);
+      throttleHeld ? 5.0 : 5.0, this.dt);
     this.brake = damp(this.brake, brakeHeld ? 1 : 0, 6.0, this.dt);
     // Direction : assistance variable — souple à l'arrêt, très ferme à 350+ km/h.
     const t = clamp(Math.abs(this.u) / C.steering.referenceSpeed, 0, 1);
@@ -85,7 +85,7 @@ export class ChironVehicle {
   // ------------------------------------------------------------- Physique
   update(dt, surfaceGrip = 1.0) {
     this.dt = dt;
-    const g = 9.81;
+    const g = GRAVITY; // 9.81 m/s² exactement
 
     // ---- 0) Environnement (hors route = moins d'adhérence, plus de résistance)
     this.offroad = surfaceGrip < 0.8;
@@ -175,7 +175,7 @@ export class ChironVehicle {
     const maxAngle = lerp(C.steering.maxAngleLowSpeed, C.steering.maxAngleHighSpeed,
       clamp(Math.abs(this.u) / C.steering.referenceSpeed, 0, 1));
     const steerAngle = this.steer * maxAngle;
-    let rTarget = Math.abs(this.u) > 0.5 ? (this.u / C.wheelbase) * Math.tan(steerAngle) : 0;
+    let rTarget = Math.abs(this.u) > 0.5 ? -(this.u / C.wheelbase) * Math.tan(steerAngle) : 0;
     const ayMax = muLat * (g + downforceAccel);
     const rMax = Math.abs(this.u) > 0.5 ? ayMax / Math.abs(this.u) : 50;
     // Au-delà de la limite : la voiture refuse de tourner plus (sous-virage) et dérive.

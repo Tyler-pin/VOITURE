@@ -9,14 +9,19 @@
 import * as THREE from 'three';
 import { Speedometer, TftScreen, drawLeftTft, drawRightTft } from './gauges.js';
 import { powerHP } from '../sim/chiron.js';
+import {
+  makeLeather, makeAlcantara, makeCarbon, makeBrushedAluminum,
+  makeBodyPaint, makeWindshieldGlass,
+} from '../scene/textures.js';
 
 const DEG = Math.PI / 180;
 
-/** Carrosserie simplifiée mais reconnaissable (deux tons, vue dans les miroirs). */
+/** Carrosserie simplifiée mais reconnaissable : peinture métallisée biton à vernis. */
 function buildBody(scene) {
   const body = new THREE.Group();
-  const blue = new THREE.MeshStandardMaterial({ color: 0x14213f, roughness: 0.25, metalness: 0.6 });
-  const carbon = new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.35, metalness: 0.4 });
+  const paint = makeBodyPaint();
+  const blue = paint.primary;      // biton : bleu France + carbone apparent
+  const carbon = makeCarbon();
 
   const lower = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.55, 4.55), blue);
   lower.position.y = 0.62;
@@ -36,10 +41,8 @@ function buildBody(scene) {
   body.add(wing);
   body.userData.wing = wing;
 
-  // Vitres teintées (le conducteur voit à travers via la transparence).
-  const glass = new THREE.MeshStandardMaterial({
-    color: 0x1a2530, roughness: 0.05, metalness: 0.9, transparent: true, opacity: 0.22, side: THREE.DoubleSide,
-  });
+  // Pare-brise : verre physique (reflets d'environnement, transparence réelle).
+  const glass = makeWindshieldGlass();
   const windshield = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.85), glass);
   windshield.position.set(0, 1.15, 0.78);
   windshield.rotation.x = -28 * DEG;
@@ -64,18 +67,19 @@ function buildBody(scene) {
     wheels.push(w);
   }
 
-  body.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
+  body.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   scene.add(body);
   return { body, wheels, wing };
 }
 
-/** Cuir pleine fleur surpiqué / carbone / alu brossé — matériaux PBR du cockpit. */
+/** Habitacle PBR : cuir pleine fleur surpiqué, Alcantara, carbone tressé, alu brossé. */
 function interiorMaterials() {
   return {
-    leather: new THREE.MeshStandardMaterial({ color: 0x1b1e24, roughness: 0.68, metalness: 0.0 }),
-    leatherStitch: new THREE.MeshStandardMaterial({ color: 0x27415e, roughness: 0.6 }), // surpiqûres bleues
-    carbon: new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.22, metalness: 0.35 }),
-    alu: new THREE.MeshStandardMaterial({ color: 0xb6bcc4, roughness: 0.35, metalness: 1.0 }),
+    leather: makeLeather('#191c22'),
+    alcantara: makeAlcantara('#232a33'),
+    leatherStitch: new THREE.MeshStandardMaterial({ color: 0x2e5a94, roughness: 0.55 }), // surpiqûres bleues
+    carbon: makeCarbon(),
+    alu: makeBrushedAluminum(),
     darkPlastic: new THREE.MeshStandardMaterial({ color: 0x0c0e12, roughness: 0.85 }),
     startButton: new THREE.MeshStandardMaterial({ color: 0x143a8a, emissive: 0x1a55d4, emissiveIntensity: 1.4, roughness: 0.3 }),
     cLineGlow: new THREE.MeshStandardMaterial({ color: 0x0a1420, emissive: 0x2a70c8, emissiveIntensity: 1.1, roughness: 0.4 }),
@@ -99,13 +103,23 @@ export class Cockpit {
     const M = this.mats;
     const cabin = new THREE.Group();
 
-    // Planche de bord : capitonnage cuir + façade carbone.
+    // Planche de bord : capitonnage cuir + façade carbone tressé verni.
     const dash = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.16, 0.55), M.leather);
     dash.position.set(0, 0.92, 0.62);
     const dashFace = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.30, 0.08), M.carbon);
     dashFace.position.set(0, 0.72, 0.86);
     dashFace.rotation.x = 18 * DEG;
     cabin.add(dash, dashFace);
+
+    // Montants de pare-brise (A-pillars) : cadrent la vue et portent les ombres intérieures.
+    for (const side of [-1, 1]) {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.85, 0.09), M.leather);
+      pillar.position.set(side * 0.74, 1.18, 0.70);
+      pillar.rotation.x = -24 * DEG;
+      pillar.rotation.z = side * 14 * DEG;
+      pillar.castShadow = true;
+      cabin.add(pillar);
+    }
 
     // Bloc instrumentation : compteur analogique central (signature Chiron).
     this.speedo = new Speedometer();
@@ -171,8 +185,9 @@ export class Cockpit {
     this.steerGroup.add(startBtn);
 
     // Mains (gauche 9h, droite 3h) : palettes simples mais lues en périphérie de vision.
+    // Côté conducteur : sa gauche = +x local (le véhicule avance vers +z).
     this.hands = [];
-    for (const side of [-1, 1]) {
+    for (const side of [1, -1]) {
       const hand = new THREE.Group();
       const palm = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.075, 0.028), new THREE.MeshStandardMaterial({ color: 0xc9977a, roughness: 0.75 }));
       const fingers = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.05, 0.022), palm.material);
@@ -185,7 +200,7 @@ export class Cockpit {
     }
     cabin.add(this.steerGroup);
 
-    // Habitacle : sièges, tunnel, pavillon (enferme la vue, évite de voir "le vide").
+    // Habitacle : sièges cuir, pavillon Alcantara, panneaux de porte, garnitures.
     const seatBack = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.85, 0.12), M.leather);
     seatBack.position.set(-0.37, 0.95, -0.45);
     seatBack.rotation.x = 12 * DEG;
@@ -193,11 +208,39 @@ export class Cockpit {
     seatBase.position.set(-0.37, 0.55, -0.15);
     const tunnel = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.45, 1.6), M.leather);
     tunnel.position.set(0.18, 0.42, 0.0);
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.06, 1.9), M.darkPlastic);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.06, 1.9), M.alcantara); // pavillon Alcantara
     roof.position.set(0, 1.58, -0.15);
-    const rearWall = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.8, 0.06), M.leather);
+    const rearWall = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.8, 0.06), M.alcantara);
     rearWall.position.set(0, 1.1, -1.1);
     cabin.add(seatBack, seatBase, tunnel, roof, rearWall);
+
+    // Panneaux de porte (ferment la vue latérale) + surpiqûres décoratives.
+    for (const side of [-1, 1]) {
+      const door = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.62, 1.7), M.leather);
+      door.position.set(side * 0.82, 0.86, 0.05);
+      cabin.add(door);
+      for (const z of [-0.35, 0.1, 0.55]) {
+        const stitch = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.01, 1.2), M.leatherStitch);
+        stitch.position.set(side * 0.79, 1.05, z);
+        cabin.add(stitch);
+      }
+    }
+
+    // Surpiqûres de la planche de bord (trait bleu Chiron).
+    const dashStitch = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.008, 0.012), M.leatherStitch);
+    dashStitch.position.set(0, 1.005, 0.44);
+    cabin.add(dashStitch);
+
+    // Ombres intérieures : le pavillon, les montants et la planche projettent/reçoivent.
+    cabin.traverse((o) => {
+      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+    });
+    // Les surpiqûres et liserés n'ont pas besoin d'ombre (coût inutile).
+    cabin.traverse((o) => {
+      if (o.isMesh && (o.material === M.leatherStitch || o.material === M.cLineGlow)) {
+        o.castShadow = false;
+      }
+    });
 
     this.body.add(cabin);
     this.cabin = cabin;
@@ -254,8 +297,9 @@ export class Cockpit {
 
   /** Mise à jour par frame : volant, aiguille, TFT, roues, aileron, cadrans. */
   update(sim, dt, now) {
-    // Volant : la jante tourne avec le braquage (pleine butée visuelle ≈ ±120°).
-    this.steerGroup.rotation.z = -sim.steer * 120 * DEG;
+    // Volant : la jante pivote en 3D proportionnellement au braquage des roues
+    // (sens cohérent : braquer à droite = rotation horaire vue du conducteur).
+    this.steerGroup.rotation.z = sim.steer * 120 * DEG;
 
     // Main droite : geste de passage de vitesse vers le levier.
     if (this.shiftAnim > 0) this.shiftAnim = Math.max(0, this.shiftAnim - dt * 1.8);
