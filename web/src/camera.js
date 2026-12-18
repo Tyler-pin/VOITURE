@@ -9,6 +9,9 @@
 //
 // Repère véhicule : avant = +z, gauche conducteur = +x, haut = +y.
 // Une caméra three.js regarde -z par défaut → yaw de base π pour regarder +z.
+// IMPORTANT : la caméra vit dans l'espace MONDE — les positions locales (yeux)
+// sont transformées par la matrice du châssis à chaque frame (sinon la caméra
+// resterait figée à l'origine du monde pendant que la voiture s'éloigne).
 
 import * as THREE from 'three';
 
@@ -40,10 +43,15 @@ export class HeadCamera {
     // Caméra externe : position amortie en espace monde.
     this.extPos = new THREE.Vector3(0, 2.6, -7.5);
 
-    camera.position.copy(EYE_COCKPIT);
+    // Objets temporaires réutilisés (zéro allocation par frame).
+    this._eyeLocal = new THREE.Vector3();
+    this._euler = new THREE.Euler();
+    this._quat = new THREE.Quaternion();
+
     camera.rotation.set(0, Math.PI, 0);
     camera.fov = 72;
     camera.layers.enable(1); // voit les plans de rétroviseurs (couche 1)
+    this.applyChassisTransform(EYE_COCKPIT, 0);
   }
 
   /** Bascule cockpit → capot → externe → cockpit (touche C). */
@@ -114,19 +122,32 @@ export class HeadCamera {
     // ---- FOV dynamique : 72° à l'arrêt → 82° à 420 km/h.
     const targetFov = (hood ? 70 : 72) + clamp(speed / 420, 0, 1) * 10;
 
+    // Position locale des yeux (offsets du cou + vibrations) → espace monde.
     const eye = hood ? EYE_HOOD : EYE_COCKPIT;
-    this.camera.position.set(
+    this._eyeLocal.set(
       eye.x + this.off.x * 0.01 + vibX,
       eye.y + vibY,
       eye.z + this.off.z * 0.01
     );
-    this.camera.rotation.set(
-      this.rot.x + THREE.MathUtils.degToRad(vibRoll * 0.4),
-      Math.PI + this.lookYaw,
-      this.rot.z + THREE.MathUtils.degToRad(vibRoll)
-    );
+    this.applyChassisTransform(this._eyeLocal, this.lookYaw, this.rot, vibRoll);
+
     this.camera.fov += (targetFov - this.camera.fov) * Math.min(dt * 4, 1);
     this.camera.updateProjectionMatrix();
+  }
+
+  /** Place la caméra dans le repère MONDE : position transformée par le châssis,
+   *  orientation = orientation du châssis × (yaw π + regard + roulis tête). */
+  applyChassisTransform(eyeLocal, lookYaw, rot = null, vibRollDeg = 0) {
+    const body = this.carBody;
+    body.updateMatrixWorld();
+    this.camera.position.copy(body.localToWorld(eyeLocal));
+    this._euler.set(
+      rot ? rot.x : 0,
+      Math.PI + lookYaw,
+      (rot ? rot.z : 0) + THREE.MathUtils.degToRad(vibRollDeg)
+    );
+    this._quat.setFromEuler(this._euler);
+    this.camera.quaternion.copy(body.quaternion).multiply(this._quat);
   }
 
   /** Caméra de poursuite : amortie en espace monde, regarde la voiture. */
